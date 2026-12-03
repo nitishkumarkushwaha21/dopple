@@ -80,6 +80,8 @@ Moving money (payouts), fetching bills automatically, multiple users per househo
 | Peak without smoothing | ~3M due-day reminders for ~600k users, all at 9:00 IST on the 1st |
 | With **one digest per user** | ~600k messages (one message lists all of the user's dues for that slot) |
 | With **0–30 min jitter** | 600k / 1,800 s ≈ **~330 messages/s** |
+| Other spikes | The 3-day warning for the same dues makes the **28th** an equally big day (~3.1M reminders), and the overdue nudge makes a smaller one on the **3rd** (~1.4M). The same digest + jitter handling applies. |
+| Workers at peak | ~40 sends/s per worker → **~9 workers** for 330/s (autoscale range 2–15). WhatsApp's top tier is ~1,000 msg/s per number, so 330/s fits. |
 | API traffic | Around the 1st: ~200k users × ~5 calls in 2 h → **~150 rps avg, ~500 rps peak** |
 | Storage (year 1) | **< 50 GB** total (occurrences ~25 GB; reminders and notification log trimmed to 90 days) |
 
@@ -398,7 +400,7 @@ Reminder: `PENDING → ENQUEUED (picked by scheduler) → SENT`. Other endings: 
 **Occurrences & payments**
 | Method & Path | Purpose | Logic |
 |---|---|---|
-| `GET /v1/dashboard` | Home screen | `{overdue[], due_soon[], upcoming[], month_summary{total, paid, outstanding}}`. One indexed query on `(user_id, due_date)`. |
+| `GET /v1/dashboard` | Home screen | `{overdue[], due_soon[], upcoming[], month_summary{total_paise, paid_paise, outstanding_paise}}`. One indexed query on `(user_id, due_date)`. |
 | `GET /v1/occurrences` | History (`?from=&to=&obligation_id=&cursor=`) | |
 | `PATCH /v1/occurrences/{id}` | Change **this month's** amount or note | Sets `amount_overridden`. Only while PENDING. |
 | `POST /v1/occurrences/{id}/payment` | **Mark paid** `{paid_amount_paise, paid_on, method}` | Lock row → PENDING→PAID → cancel pending reminders. See §5.4. |
@@ -743,7 +745,7 @@ Logs are structured JSON carrying `request_id`, `user_id`, and `reminder_id`, so
 
 ## 11. Monthly Cost Estimate (1M users, rough)
 
-> List prices as of late 2026 still need checking. **Messaging costs more than servers**, so getting users to accept push notifications is the biggest saving.
+> List prices as of late 2026 still need checking. Rupee prices are converted at ~₹88 to the dollar. **Messaging costs more than servers**, so getting users to accept push notifications is the biggest saving.
 
 **Infrastructure (AWS Mumbai)**
 | Item | Sizing | ~USD / month |

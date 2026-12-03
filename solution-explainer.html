@@ -1,0 +1,1064 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Dues Reminder Blueprint</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Sora:wght@600;700&display=swap">
+<style>
+/* Layout: one reading column (1120px) with sticky section nav; interactive sections use a list + detail split. */
+:root{
+  --bg:#f3f6f5; --surface:#ffffff; --sunk:#e9efed; --ink:#13211e; --muted:#566864; --line:#d5dfdb; --edge:#8c9c98;
+  --accent:#0b7a68; --accent-ink:#ffffff; --accent-soft:#d9efe8;
+  --due:#9a5206; --due-soft:#fbeedb; --bad:#b42318; --bad-soft:#fbe4e1; --ok:#157f3b; --ok-soft:#dff2e6;
+  --font-display:"Sora","Segoe UI",system-ui,sans-serif;
+  --font-body:"IBM Plex Sans","Segoe UI",system-ui,-apple-system,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1413; --surface:#151d1b; --sunk:#1b2523; --ink:#e4ece9; --muted:#95a6a1; --line:#2a3734; --edge:#6c7d78;
+  --accent:#3dc2a9; --accent-ink:#06201b; --accent-soft:#143a33;
+  --due:#f0a548; --due-soft:#3a2a12; --bad:#f2786c; --bad-soft:#3d1b18; --ok:#62d08a; --ok-soft:#16331f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1413; --surface:#151d1b; --sunk:#1b2523; --ink:#e4ece9; --muted:#95a6a1; --line:#2a3734; --edge:#6c7d78;
+  --accent:#3dc2a9; --accent-ink:#06201b; --accent-soft:#143a33;
+  --due:#f0a548; --due-soft:#3a2a12; --bad:#f2786c; --bad-soft:#3d1b18; --ok:#62d08a; --ok-soft:#16331f; color-scheme:dark}
+
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15.5px;line-height:1.6}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+.wrap{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--font-display);line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:clamp(2rem,4.6vw,3.1rem);letter-spacing:-.02em}
+h2{font-size:clamp(1.5rem,3vw,2rem);letter-spacing:-.01em}
+h3{font-size:1.1rem}
+p{margin:0;max-width:68ch}
+a{color:var(--accent)}
+code,.mono{font-family:var(--font-mono);font-size:.88em}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+.lede{color:var(--muted);font-size:1.05rem}
+.stack{display:flex;flex-direction:column;gap:14px}
+.num{font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* nav */
+.topnav{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.topnav .wrap{display:flex;gap:4px;overflow-x:auto;padding-block:8px;scrollbar-width:none}
+.topnav a{white-space:nowrap;text-decoration:none;color:var(--muted);font-size:13.5px;font-weight:500;padding:6px 10px;border-radius:6px}
+.topnav a:hover{color:var(--ink);background:var(--sunk)}
+.topnav .brand{color:var(--ink);font-family:var(--font-display);font-weight:700;margin-right:8px}
+
+/* hero */
+.hero{padding-block:48px 40px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-top:8px}
+.stat{background:var(--surface);padding:12px 14px}
+.stat b{display:block;font-family:var(--font-display);font-size:1.35rem;font-variant-numeric:tabular-nums}
+.stat span{font-size:12.5px;color:var(--muted)}
+figure{margin:0}
+figcaption{font-size:13px;color:var(--muted);margin-top:8px;max-width:68ch}
+.chart svg{width:100%;height:auto;display:block}
+.chart .axis{fill:var(--muted);font:11px var(--font-body)}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .bar{fill:var(--edge);opacity:.55}
+.chart .bar.hot{fill:var(--accent);opacity:1}
+.chart .ann{fill:var(--ink);font:600 11.5px var(--font-body)}
+
+/* sections */
+section{padding-block:56px;border-top:1px solid var(--line)}
+.sec-head{display:flex;flex-direction:column;gap:8px;margin-bottom:26px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.pad{padding:18px}
+
+/* objective map */
+.objmap{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.obj{display:flex;flex-direction:column;gap:6px;padding:16px;text-decoration:none;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.obj:hover{border-color:var(--accent)}
+.obj .n{font-family:var(--font-mono);font-size:12px;color:var(--accent)}
+.obj b{font-family:var(--font-display);font-size:1rem}
+.obj span{font-size:13.5px;color:var(--muted)}
+
+/* split list/detail */
+.split{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:18px;align-items:start}
+.list{display:flex;flex-direction:column;gap:6px;max-height:640px;overflow-y:auto;padding-right:4px}
+.li{display:flex;flex-direction:column;gap:2px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer}
+.li:hover{border-color:var(--edge)}
+.li[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.li small{font-size:11.5px;color:var(--muted);font-weight:500;letter-spacing:.03em}
+.li b{font-weight:600;font-size:14px}
+.li span{font-size:13px;color:var(--muted)}
+.detail{position:sticky;top:calc(env(safe-area-inset-top,0px) + 64px)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;font-size:13px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.chosen{display:flex;gap:10px;align-items:flex-start;background:var(--accent-soft);border-radius:8px;padding:12px 14px}
+.chosen .tick{font-weight:700;color:var(--accent)}
+.opt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;padding:10px 0;border-top:1px solid var(--line)}
+.opt .x{color:var(--muted);font-weight:600}
+.opt b{font-weight:600}
+.opt p{grid-column:2;color:var(--muted);font-size:14px}
+
+/* pills */
+.pill{display:inline-block;font-size:11.5px;font-weight:600;letter-spacing:.03em;padding:2px 8px;border-radius:999px;background:var(--sunk);color:var(--muted);white-space:nowrap}
+.pill.pending{background:var(--due-soft);color:var(--due)}
+.pill.paid,.pill.sent,.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.bad,.pill.failed{background:var(--bad-soft);color:var(--bad)}
+.pill.acc{background:var(--accent-soft);color:var(--accent)}
+.m-GET{color:var(--ok)} .m-POST{color:var(--accent)} .m-PATCH{color:var(--due)} .m-DELETE{color:var(--bad)}
+
+/* architecture */
+.flowbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.scroll-x{overflow-x:auto}
+.arch svg{display:block;width:100%;min-width:760px;height:auto}
+.node{cursor:pointer}
+.node rect{fill:var(--surface);stroke:var(--line);stroke-width:1.2;transition:fill .2s,stroke .2s}
+.node text{font:500 12.5px var(--font-body);fill:var(--ink)}
+.node .sub{font-size:10.5px;fill:var(--muted);font-weight:400}
+.node:hover rect{stroke:var(--edge)}
+.node.sel rect{stroke:var(--accent);stroke-width:2;fill:var(--accent-soft)}
+.node:focus{outline:none}
+.node:focus-visible rect{stroke:var(--accent);stroke-width:2.5}
+.edge path{fill:none;stroke:var(--edge);stroke-width:1.4;transition:stroke .2s}
+.edge.dash path{stroke-dasharray:5 4}
+.edge.hot path{stroke:var(--accent);stroke-width:2.2}
+.elabel{font:11px var(--font-body);fill:var(--muted);paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+.mk path{fill:var(--edge)} .mk-hi path{fill:var(--accent)}
+.band{font:600 10.5px var(--font-body);letter-spacing:.09em;fill:var(--muted)}
+.node,.edge{transition:opacity .25s}
+.dim{opacity:.16}
+.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.steps li{padding-left:4px}
+.kv{display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px 12px;font-size:14px}
+.kv dt{color:var(--muted);font-weight:500}
+.kv dd{margin:0}
+.two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start}
+
+/* buttons */
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px;font-size:13.5px;font-weight:500;cursor:pointer}
+.btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover:not(:disabled){color:var(--accent-ink);filter:brightness(1.08)}
+.btn.danger:hover:not(:disabled){border-color:var(--bad);color:var(--bad)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px}
+
+/* tables */
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+.tbl th{text-align:left;font-weight:600;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:6px 10px;border-bottom:1px solid var(--line)}
+.tbl td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tr.flash td{animation:flash 1.2s ease-out}
+@keyframes flash{from{background:var(--accent-soft)}to{background:transparent}}
+.tbl-wrap{overflow-x:auto}
+
+/* sandbox */
+.sandbox{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+.clock{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.clock b{font-family:var(--font-mono);font-size:1.05rem}
+.oblig{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:14px}
+.log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:520px;overflow-y:auto}
+.log li{border-left:2px solid var(--line);padding:2px 0 2px 10px;font-size:13.5px}
+.log li:first-child{border-color:var(--accent)}
+.log .t{font-family:var(--font-mono);font-size:11.5px;color:var(--muted);display:block}
+.log code{display:block;margin-top:3px;color:var(--muted);font-size:11.5px;white-space:pre-wrap}
+
+/* forms */
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label{font-size:12.5px;font-weight:600;color:var(--muted)}
+.field input,.field select{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 9px;min-width:0;width:100%}
+.field.full{grid-column:1/-1}
+.check{display:flex;gap:8px;align-items:center;font-size:14px}
+.err{color:var(--bad);font-size:12.5px}
+pre.code{margin:0;background:var(--sunk);border-radius:8px;padding:12px 14px;font-family:var(--font-mono);font-size:12.5px;line-height:1.55;overflow-x:auto;white-space:pre}
+.status{font-family:var(--font-mono);font-weight:500;font-size:13px}
+.status.s2{color:var(--ok)} .status.s4{color:var(--bad)}
+
+/* peak */
+.sliders{display:grid;gap:14px}
+.slider{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.slider label{font-size:13.5px;font-weight:500}
+.slider output{font-family:var(--font-mono);font-size:13px}
+.slider input{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+.funnel{display:flex;flex-direction:column;gap:10px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.stage .lbl{font-size:13.5px}
+.stage .val{font-family:var(--font-mono);font-size:13.5px;text-align:right}
+.stage .track{grid-column:1/-1;height:12px;background:var(--sunk);border-radius:4px;overflow:hidden}
+.stage .fill{height:100%;background:var(--accent);border-radius:4px;transition:width .35s}
+.stage.raw .fill{background:var(--bad)}
+.stage.mid .fill{background:var(--due)}
+.big{font-family:var(--font-display);font-size:2.2rem;font-variant-numeric:tabular-nums;line-height:1.1}
+.note{font-size:13px;color:var(--muted)}
+
+/* failures */
+.chain{display:flex;flex-wrap:wrap;gap:10px}
+.chain .field{flex:1 1 150px}
+.timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.timeline li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;font-size:14px;align-items:start}
+.timeline .when{font-family:var(--font-mono);font-size:12px;color:var(--muted);padding-top:2px}
+.impact{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+
+/* cost */
+.costbar{display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--sunk)}
+.costbar div{transition:width .35s}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;font-size:13.5px}
+.legend span{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:baseline}
+
+footer{border-top:1px solid var(--line);padding-block:28px 40px;color:var(--muted);font-size:13.5px}
+
+@media (max-width:860px){
+  .hero-grid,.split,.two,.sandbox{grid-template-columns:minmax(0,1fr)}
+  .detail{position:static}
+  .list{max-height:340px}
+}
+@media (max-width:520px){ .form{grid-template-columns:minmax(0,1fr)} .kv{grid-template-columns:minmax(0,1fr)} }
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<nav class="topnav" aria-label="Sections">
+  <div class="wrap">
+    <a class="brand" href="#top">Dues Blueprint</a>
+    <a href="#decisions">Decisions</a>
+    <a href="#architecture">Architecture</a>
+    <a href="#crud">CRUD</a>
+    <a href="#apis">APIs</a>
+    <a href="#scheduling">Scheduling</a>
+    <a href="#peak">Peak load</a>
+    <a href="#validation">Validation</a>
+    <a href="#failures">Failures</a>
+    <a href="#cost">Cost</a>
+    <a href="#left-out">Left out</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div class="stack">
+      <span class="eyebrow">System design · 1 million users</span>
+      <h1>Reminding a million households to pay the cook, the driver and the rent</h1>
+      <p class="lede">The product reminds people about monthly staff salaries (cook, cleaner, driver, dog-walker) and bills (rent, electricity). This page walks through every decision behind it, why we made it, and what we left out on purpose.</p>
+      <div class="stats">
+        <div class="stat"><b>6M</b><span>obligations</span></div>
+        <div class="stat"><b>~15M</b><span>reminders a month</span></div>
+        <div class="stat"><b>~330/s</b><span>peak sends</span></div>
+        <div class="stat"><b>$6.5–8.5k</b><span>per month</span></div>
+      </div>
+    </div>
+    <figure class="chart">
+      <svg id="dayChart" viewBox="0 0 560 230" role="img" aria-label="Modelled reminders per day of the month. Three spikes: about 3.1 million on the 28th, 3.1 million on the 1st and 1.4 million on the 3rd. Other days about 240 thousand."></svg>
+      <figcaption>Reminders sent per day of a 30-day month (model: 6M obligations, half due on the 1st, the rest spread evenly). Because of the 3-day warning and the overdue nudge, the load comes as three spikes, not one.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<section id="map">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">The brief</span>
+      <h2>Five things the problem asks for, and where each is answered</h2>
+    </div>
+    <div class="objmap">
+      <a class="obj" href="#crud"><span class="n">Objective 1</span><b>CRUD operations</b><span>Data model and a live sandbox where you create, pay, skip and delete.</span></a>
+      <a class="obj" href="#apis"><span class="n">Objective 2</span><b>APIs and their logic</b><span>Every endpoint with the steps it runs, sample requests and errors.</span></a>
+      <a class="obj" href="#architecture"><span class="n">Objective 3</span><b>Services and why</b><span>Clickable architecture. Each part says why it is there.</span></a>
+      <a class="obj" href="#scheduling"><span class="n">Objective 4</span><b>Scheduling</b><span>Compute real send times, then stress the 1st-of-month spike.</span></a>
+      <a class="obj" href="#validation"><span class="n">Objective 5</span><b>Validation and errors</b><span>Send a request to the validator and break parts of the system.</span></a>
+    </div>
+  </div>
+</section>
+
+<!-- DECISIONS -->
+<section id="decisions">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Decision log</span>
+      <h2>20 decisions, each with the options we turned down</h2>
+      <p class="lede">Pick a decision to see what we chose, why, and what was wrong with the alternatives.</p>
+    </div>
+    <div class="chips" id="decFilters" role="group" aria-label="Filter decisions by area"></div>
+    <div class="split">
+      <div class="list" id="decList"></div>
+      <div class="panel pad detail" id="decDetail" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ARCHITECTURE -->
+<section id="architecture">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Objective 3 · Services</span>
+      <h2>Six moving parts, and two paths through them</h2>
+      <p class="lede">The app path and the reminder path share only the database. Pick a path to trace it, or click any box to see why it is there and what happens when it fails.</p>
+    </div>
+    <div class="flowbar" id="flowBar" role="group" aria-label="Highlight a path"></div>
+    <div class="two">
+      <figure class="panel pad arch">
+        <div class="scroll-x">
+        <svg id="archSvg" viewBox="0 0 1000 430" role="img" aria-label="Architecture. Top: browser and mobile app go through CDN and load balancer to Next.js and the API service, which uses Redis and Postgres. Bottom: EventBridge triggers the materializer which writes to Postgres; the scheduler claims due reminders from Postgres and sends one message per user to SQS; workers re-check Postgres and send through FCM, WhatsApp or MSG91. WhatsApp replies come back to the API as a webhook.">
+          <defs>
+            <marker id="ah" class="mk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
+            <marker id="ah-hi" class="mk-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
+          </defs>
+          <text class="band" x="20" y="18">WHEN SOMEONE USES THE APP</text>
+          <text class="band" x="20" y="288">WHEN A REMINDER COMES DUE</text>
+
+          <!-- edges -->
+          <g class="edge" data-flows=""><path d="M140,50 L188,74" marker-end="url(#ah)"/></g>
+          <g class="edge" data-flows="req"><path d="M140,110 L188,88" marker-end="url(#ah)"/></g>
+          <g class="edge" data-flows=""><path d="M330,72 L378,54" marker-end="url(#ah)"/></g>
+          <g class="edge" data-flows="req"><path d="M330,88 L378,106" marker-end="url(#ah)"/></g>
+          <g class="edge" data-flows=""><path d="M445,70 L445,88" marker-end="url(#ah)"/></g>
+          <g class="edge" data-flows="req"><path d="M510,100 L578,60" marker-end="url(#ah)"/><text class="elabel" x="552" y="92">rate limit</text></g>
+          <g class="edge" data-flows="req reply"><path d="M480,130 L598,170" marker-end="url(#ah)"/><text class="elabel" x="500" y="162">read / write</text></g>
+          <g class="edge" data-flows="rem"><path d="M140,320 L188,320" marker-end="url(#ah)"/><text class="elabel" x="164" y="312" text-anchor="middle">daily</text></g>
+          <g class="edge" data-flows="rem"><path d="M260,300 L260,198 L578,198" marker-end="url(#ah)"/><text class="elabel" x="272" y="192">writes next month ~35 days ahead</text></g>
+          <g class="edge" data-flows="rem"><path d="M445,300 L445,222 L578,222" marker-end="url(#ah)"/><text class="elabel" x="453" y="262">claims due rows</text><text class="elabel" x="453" y="276">every 30 s</text></g>
+          <g class="edge" data-flows="rem"><path d="M510,320 L578,320" marker-end="url(#ah)"/><text class="elabel" x="544" y="312" text-anchor="middle">1 msg/user</text></g>
+          <g class="edge" data-flows="rem"><path d="M710,320 L758,320" marker-end="url(#ah)"/></g>
+          <g class="edge dash" data-flows="rem"><path d="M645,340 L645,378" marker-end="url(#ah)"/><text class="elabel" x="653" y="364">all channels failed</text></g>
+          <g class="edge" data-flows="rem"><path d="M790,300 L712,222" marker-end="url(#ah)"/><text class="elabel" x="758" y="252">re-check, mark sent</text></g>
+          <g class="edge" data-flows="rem"><path d="M860,310 L883,272" marker-end="url(#ah)"/></g>
+          <g class="edge" data-flows="rem"><path d="M860,320 L883,320" marker-end="url(#ah)"/></g>
+          <g class="edge" data-flows="rem"><path d="M860,330 L883,368" marker-end="url(#ah)"/></g>
+          <g class="edge dash" data-flows="reply"><path d="M975,320 L990,320 L990,122 L512,122" marker-end="url(#ah)"/><text class="elabel" x="760" y="116" text-anchor="middle">"Mark paid" reply (webhook)</text></g>
+
+          <!-- nodes -->
+          <g class="node" data-id="web" tabindex="0" role="button" aria-label="Browser"><rect x="20" y="30" width="120" height="40" rx="7"/><text x="80" y="55" text-anchor="middle">Browser</text></g>
+          <g class="node" data-id="mobile" tabindex="0" role="button" aria-label="Mobile app"><rect x="20" y="90" width="120" height="40" rx="7"/><text x="80" y="115" text-anchor="middle">Mobile app</text></g>
+          <g class="node" data-id="edge" tabindex="0" role="button" aria-label="CDN, WAF and load balancer"><rect x="190" y="60" width="140" height="40" rx="7"/><text x="260" y="85" text-anchor="middle">CDN · WAF · LB</text></g>
+          <g class="node" data-id="next" tabindex="0" role="button" aria-label="Next.js server"><rect x="380" y="30" width="130" height="40" rx="7"/><text x="445" y="55" text-anchor="middle">Next.js server</text></g>
+          <g class="node" data-id="api" tabindex="0" role="button" aria-label="API service"><rect x="380" y="90" width="130" height="40" rx="7"/><text x="445" y="115" text-anchor="middle">API service</text></g>
+          <g class="node" data-id="redis" tabindex="0" role="button" aria-label="Redis"><rect x="580" y="30" width="130" height="40" rx="7"/><text x="645" y="49" text-anchor="middle">Redis</text><text class="sub" x="645" y="63" text-anchor="middle">OTP · rate limits</text></g>
+          <g class="node" data-id="pg" tabindex="0" role="button" aria-label="Postgres"><rect x="580" y="170" width="130" height="62" rx="7"/><text x="645" y="196" text-anchor="middle">Postgres</text><text class="sub" x="645" y="212" text-anchor="middle">Aurora · source of truth</text></g>
+          <g class="node" data-id="eb" tabindex="0" role="button" aria-label="EventBridge Scheduler"><rect x="20" y="300" width="120" height="40" rx="7"/><text x="80" y="325" text-anchor="middle">EventBridge</text></g>
+          <g class="node" data-id="mat" tabindex="0" role="button" aria-label="Materializer"><rect x="190" y="300" width="140" height="40" rx="7"/><text x="260" y="325" text-anchor="middle">Materializer</text></g>
+          <g class="node" data-id="sch" tabindex="0" role="button" aria-label="Scheduler poller"><rect x="380" y="300" width="130" height="40" rx="7"/><text x="445" y="325" text-anchor="middle">Scheduler poller</text></g>
+          <g class="node" data-id="sqs" tabindex="0" role="button" aria-label="SQS queue"><rect x="580" y="300" width="130" height="40" rx="7"/><text x="645" y="325" text-anchor="middle">SQS queue</text></g>
+          <g class="node" data-id="dlq" tabindex="0" role="button" aria-label="Dead-letter queue"><rect x="580" y="380" width="130" height="36" rx="7"/><text x="645" y="403" text-anchor="middle">Dead-letter queue</text></g>
+          <g class="node" data-id="nw" tabindex="0" role="button" aria-label="Notification workers"><rect x="760" y="300" width="100" height="40" rx="7"/><text x="810" y="325" text-anchor="middle">Workers</text></g>
+          <g class="node" data-id="fcm" tabindex="0" role="button" aria-label="FCM push"><rect x="885" y="252" width="90" height="36" rx="7"/><text x="930" y="275" text-anchor="middle">FCM push</text></g>
+          <g class="node" data-id="wa" tabindex="0" role="button" aria-label="WhatsApp"><rect x="885" y="302" width="90" height="36" rx="7"/><text x="930" y="325" text-anchor="middle">WhatsApp</text></g>
+          <g class="node" data-id="sms" tabindex="0" role="button" aria-label="MSG91 SMS"><rect x="885" y="352" width="90" height="36" rx="7"/><text x="930" y="375" text-anchor="middle">MSG91 SMS</text></g>
+        </svg>
+        </div>
+        <figcaption id="flowCaption"></figcaption>
+      </figure>
+      <div class="stack">
+        <div class="panel pad stack" id="flowSteps"></div>
+        <div class="panel pad stack" id="nodeDetail" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CRUD -->
+<section id="crud">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Objective 1 · CRUD</span>
+      <h2>One rule, one row per month, one row per reminder</h2>
+      <p class="lede">An <b>obligation</b> is the rule ("pay Ramesh ₹15,000 on the 5th"). Each month becomes an <b>occurrence</b> that holds that month's payment, and each occurrence gets <b>reminder</b> rows with exact send times. Salaries and bills share this one model. Try it below: move the clock forward and press the buttons a user would press.</p>
+    </div>
+    <div class="sandbox">
+      <div class="panel pad stack">
+        <div class="clock"><span class="note">Simulated clock (IST)</span><b id="sbClock"></b></div>
+        <div class="oblig" id="sbOblig"></div>
+        <div class="btnrow">
+          <button class="btn primary" id="sbAdvance" type="button">Advance to next reminder</button>
+          <button class="btn" id="sbPay" type="button">Mark paid</button>
+          <button class="btn" id="sbUndo" type="button">Undo payment</button>
+          <button class="btn" id="sbSkip" type="button">Skip month</button>
+          <button class="btn" id="sbAmount" type="button">Change amount</button>
+          <button class="btn danger" id="sbDelete" type="button">Delete</button>
+          <button class="btn" id="sbReset" type="button">Reset</button>
+        </div>
+        <h3>Occurrences <span class="note">(one per month)</span></h3>
+        <div class="tbl-wrap"><table class="tbl" id="sbOcc"></table></div>
+        <h3>Reminders</h3>
+        <div class="tbl-wrap"><table class="tbl" id="sbRem"></table></div>
+      </div>
+      <div class="panel pad stack">
+        <h3>What just happened</h3>
+        <ul class="log" id="sbLog" aria-live="polite"></ul>
+      </div>
+    </div>
+    <div class="panel pad stack" style="margin-top:18px">
+      <h3>Rules behind the buttons</h3>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Action</th><th>What changes</th></tr></thead>
+        <tbody>
+          <tr><td>Create</td><td>Obligation + first month + its reminders in one transaction. Later months come from the daily materializer.</td></tr>
+          <tr><td>Change amount</td><td>Future unpaid months that weren't edited by hand. Paid months never change.</td></tr>
+          <tr><td>Change due day / offsets</td><td>Future unpaid months get a new due date; their pending reminders are cancelled and recreated.</td></tr>
+          <tr><td>Mark paid</td><td>Month → PAID with amount, date, method. Its pending reminders → CANCELLED. Same request twice gives the same result.</td></tr>
+          <tr><td>Undo payment</td><td>Month → PENDING. Reminders still in the future come back.</td></tr>
+          <tr><td>Skip month</td><td>Month → SKIPPED (cook on leave, no bill). Reminders cancelled.</td></tr>
+          <tr><td>Delete</td><td>Soft delete. Future months and reminders cancelled; payment history stays.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">“Overdue” and “due soon” are never stored. The dashboard works them out from the due date when it reads, so no nightly job has to rewrite millions of rows.</p>
+    </div>
+  </div>
+</section>
+
+<!-- APIS -->
+<section id="apis">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Objective 2 · APIs</span>
+      <h2>19 REST endpoints and one webhook</h2>
+      <p class="lede">Versioned under <code>/v1</code>, documented with OpenAPI. Every query is scoped to the logged-in user, and another user's records return 404. Money is whole paise, and lists use cursors.</p>
+    </div>
+    <div class="split">
+      <div class="list" id="apiList"></div>
+      <div class="panel pad detail stack" id="apiDetail" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<!-- SCHEDULING -->
+<section id="scheduling">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Objective 4 · Scheduling</span>
+      <h2>Every reminder is a row with an exact send time</h2>
+      <p class="lede">The materializer writes reminder rows about 35 days ahead. Every 30 seconds the poller claims rows whose time has come, so editing or cancelling a reminder is just an update to a row. Change the inputs to see how send times are worked out.</p>
+    </div>
+    <div class="two">
+      <div class="panel pad stack">
+        <div class="form">
+          <div class="field"><label for="sDay">Due day</label><input id="sDay" type="number" min="1" max="31" value="31"></div>
+          <div class="field"><label for="sMonth">Month</label><select id="sMonth"></select></div>
+          <div class="field"><label for="sTz">User's timezone</label>
+            <select id="sTz"><option>Asia/Kolkata</option><option>Asia/Dubai</option><option>Europe/London</option><option>America/New_York</option><option>Australia/Sydney</option></select></div>
+          <div class="field"><label for="sTime">Preferred reminder time</label><input id="sTime" type="time" value="09:00" min="06:00" max="22:00"></div>
+          <div class="field"><label for="sOff">Reminder offsets (days)</label><input id="sOff" type="text" value="-3, 0, 2"></div>
+          <div class="field"><label for="sUser">User ID (sets the jitter)</label><input id="sUser" type="text" value="user-48213"></div>
+        </div>
+        <div id="sOut" class="stack" aria-live="polite"></div>
+      </div>
+      <div class="stack">
+        <div class="panel pad stack">
+          <h3>The poller's one query</h3>
+<pre class="code">WITH due AS (
+  SELECT id FROM reminders
+  WHERE status = 'PENDING'
+    AND send_at &lt;= now()
+  ORDER BY send_at
+  LIMIT 5000
+  FOR UPDATE SKIP LOCKED
+)
+UPDATE reminders r
+SET status = 'ENQUEUED'
+FROM due WHERE r.id = due.id
+RETURNING r.id, r.user_id;
+-- group by user → SQS → COMMIT</pre>
+          <p class="note"><code>SKIP LOCKED</code> lets two pollers run side by side without grabbing the same rows, so there's no leader election. Rows go to SQS before COMMIT: if SQS fails, the rows stay PENDING for the next tick.</p>
+        </div>
+        <div class="panel pad stack">
+          <h3>At send time, the worker checks again</h3>
+          <p class="note">Is the month still unpaid? Is the obligation still active? Was this reminder already sent? If not, it is marked SKIPPED. Someone who paid five minutes ago never gets “rent is due”. A rare duplicate is acceptable; a wrong reminder is not.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PEAK -->
+<section id="peak">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Objective 4 · The spike</span>
+      <h2>9:00 AM on the 1st, made manageable</h2>
+      <p class="lede">Half of all salaries and rent fall due on the 1st. Two cheap tricks shrink that morning: one message per user that lists all their dues, and a fixed 0–30 minute offset per user. Move the sliders.</p>
+    </div>
+    <div class="two">
+      <div class="panel pad stack">
+        <div class="funnel" id="funnel"></div>
+        <div class="stack" style="gap:4px">
+          <span class="note">Sends per second the workers must sustain</span>
+          <span class="big" id="peakRate"></span>
+          <span class="note" id="peakNote"></span>
+        </div>
+      </div>
+      <div class="panel pad sliders">
+        <div class="slider"><label for="pUsers">Users</label><output id="pUsersO"></output><input id="pUsers" type="range" min="0" max="6" step="1" value="3"></div>
+        <div class="slider"><label for="pObl">Obligations per user</label><output id="pOblO"></output><input id="pObl" type="range" min="2" max="10" step="1" value="6"></div>
+        <div class="slider"><label for="pFirst">Share of obligations due on the 1st</label><output id="pFirstO"></output><input id="pFirst" type="range" min="10" max="80" step="5" value="50"></div>
+        <div class="slider"><label for="pUsersFirst">Share of users with something due on the 1st</label><output id="pUsersFirstO"></output><input id="pUsersFirst" type="range" min="20" max="100" step="5" value="60"></div>
+        <div class="slider"><label for="pJitter">Jitter window</label><output id="pJitterO"></output><input id="pJitter" type="range" min="0" max="60" step="5" value="30"></div>
+        <label class="check"><input id="pDigest" type="checkbox" checked> One message per user (digest)</label>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- VALIDATION -->
+<section id="validation">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Objective 5 · Validation</span>
+      <h2>Checked at four layers, answered in one error format</h2>
+      <p class="lede">The app gives instant feedback. The API checks types and ranges (422), business rules check ownership and state (404 / 409), and Postgres constraints catch anything that slips through. Errors use RFC 7807 <code>problem+json</code>. Edit the request and send it.</p>
+    </div>
+    <div class="two">
+      <form class="panel pad stack" id="vForm" novalidate>
+        <div class="note mono">POST /v1/obligations</div>
+        <div class="form">
+          <div class="field"><label for="vKind">kind</label><select id="vKind"><option>SALARY</option><option>BILL</option></select></div>
+          <div class="field"><label for="vCat">category</label><select id="vCat"><option>COOK</option><option>CLEANER</option><option selected>DRIVER</option><option>DOG_WALKER</option><option>RENT</option><option>ELECTRICITY</option><option>OTHER</option></select></div>
+          <div class="field full"><label for="vTitle">title</label><input id="vTitle" type="text" value="Ramesh (Driver)"></div>
+          <div class="field"><label for="vAmt">amount (₹)</label><input id="vAmt" type="text" value="15000"></div>
+          <div class="field"><label for="vDay">due_day</label><input id="vDay" type="text" value="5"></div>
+          <div class="field"><label for="vOff">reminder_offsets</label><input id="vOff" type="text" value="-3, 0, 2"></div>
+          <div class="field"><label for="vVpa">payee_upi_vpa (optional)</label><input id="vVpa" type="text" value="ramesh@okhdfc"></div>
+          <label class="check full field" style="flex-direction:row"><input id="vVar" type="checkbox"> Variable amount (like electricity)</label>
+          <label class="check full field" style="flex-direction:row"><input id="vIdem" type="checkbox" checked> Send <code>Idempotency-Key</code> header</label>
+        </div>
+        <div class="btnrow">
+          <button class="btn primary" type="submit">Send request</button>
+          <button class="btn" type="button" id="vBroken">Load a broken request</button>
+          <button class="btn" type="button" id="vValid">Load a valid request</button>
+        </div>
+      </form>
+      <div class="panel pad stack">
+        <div class="status" id="vStatus"></div>
+        <pre class="code" id="vOut"></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAILURES -->
+<section id="failures">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Objective 5 · Error handling</span>
+      <h2>Break something and watch what happens</h2>
+      <p class="lede">A temporary error is retried on the same channel. A permanent one removes that channel for the user. Either way the reminder falls through to the next channel, and only when every channel fails does it reach the dead-letter queue and page someone.</p>
+    </div>
+    <div class="two">
+      <div class="panel pad stack">
+        <h3>Send one reminder</h3>
+        <div class="chain">
+          <div class="field"><label for="cPush">Push (FCM)</label><select id="cPush"><option value="ok">Works</option><option value="temp" selected>Temporary error</option><option value="perm">Token expired</option><option value="na">User has no app</option></select></div>
+          <div class="field"><label for="cWa">WhatsApp</label><select id="cWa"><option value="ok" selected>Works</option><option value="temp">Temporary error</option><option value="perm">Number not on WhatsApp</option><option value="na">Not opted in</option></select></div>
+          <div class="field"><label for="cSms">SMS (MSG91)</label><select id="cSms"><option value="ok" selected>Works</option><option value="temp">Temporary error</option><option value="perm">Invalid number</option></select></div>
+        </div>
+        <ol class="timeline" id="cOut" aria-live="polite"></ol>
+      </div>
+      <div class="panel pad stack">
+        <h3>Or take a whole part down</h3>
+        <div class="chips" id="fChips" role="group" aria-label="Failure scenarios"></div>
+        <div id="fOut" class="stack" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- COST -->
+<section id="cost">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Cost</span>
+      <h2>Messages cost more than servers</h2>
+      <p class="lede">About 6M digest messages a month. Push is free, so the main cost lever is how many users accept push notifications. Rough late-2026 prices at ₹88 to the dollar; check them before quoting.</p>
+    </div>
+    <div class="panel pad stack">
+      <div class="slider"><label for="kPush">Users reached by push</label><output id="kPushO"></output><input id="kPush" type="range" min="30" max="90" step="5" value="60"></div>
+      <div class="costbar" id="kBar" aria-hidden="true"></div>
+      <div class="legend" id="kLegend"></div>
+      <div class="stack" style="gap:2px"><span class="big" id="kTotal"></span><span class="note" id="kPer"></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- LEFT OUT -->
+<section id="left-out">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Simplicity review</span>
+      <h2>What we deliberately left out</h2>
+      <p class="lede">Each of these is a reasonable idea at some size. None of them earns its complexity at 1M users.</p>
+    </div>
+    <div class="panel tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>Not included</th><th>Why not now</th><th>Add it when</th></tr></thead>
+        <tbody>
+          <tr><td>Table partitioning</td><td>~45M reminder rows (90 days) is comfortable in one table; a nightly batch delete trims it.</td><td>Tables pass a few hundred million rows</td></tr>
+          <tr><td>Connection pooler</td><td>~200 connections from all services is well within Aurora's limit.</td><td>Task count exhausts connections</td></tr>
+          <tr><td>Redis idempotency store</td><td>A unique column (create) and a row lock (payments) already stop duplicates.</td><td>Many more non-idempotent writes appear</td></tr>
+          <tr><td>Dashboard cache</td><td>The dashboard is one indexed query returning ~10 rows.</td><td>Read-replica CPU becomes a problem</td></tr>
+          <tr><td>Provider circuit breakers</td><td>Retry plus channel fallback already handles outages.</td><td>Outages cause retry storms</td></tr>
+          <tr><td>Distributed tracing</td><td>Request and reminder IDs in logs are enough to follow one reminder.</td><td>More services are added</td></tr>
+          <tr><td>Pause / resume</td><td>“Skip month” covers leave and missing bills.</td><td>Users ask for multi-month pauses</td></tr>
+          <tr><td>Column-level encryption</td><td>Encryption at rest, masked logs and per-user access cover this data.</td><td>Storing bank accounts or IDs</td></tr>
+          <tr><td>Multi-region</td><td>One region across availability zones meets 99.9%.</td><td>The uptime target rises</td></tr>
+          <tr><td>Microservices</td><td>One API service is easy to run and change.</td><td>Separate teams own separate areas</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">The full write-up, with SQL schema and error catalogue, is <code>SOLUTION.md</code>. Numbers on this page come from the same assumptions. Prices are estimates.</div>
+</footer>
+
+<script>
+(function(){
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const short = n => { if (n >= 1e6){ const s = (n/1e6).toFixed(n >= 1e7 ? 0 : 2); return (s.includes('.') ? s.replace(/\.?0+$/,'') : s) + 'M'; } return n >= 1e3 ? Math.round(n/1e3) + 'k' : String(Math.round(n)); };
+const inr = p => '₹' + (p/100).toLocaleString('en-IN');
+
+/* ---------- Hero chart ---------- */
+(function(){
+  const N = 30, total = 6e6, first = total*0.5, other = (total-first)/29;
+  const due = d => d === 1 ? first : other;
+  const wrap = d => ((d-1+N)%N)+1;
+  const vals = [];
+  for (let d=1; d<=N; d++) vals.push(due(wrap(d+3)) + due(d) + 0.4*due(wrap(d-2)));
+  const x0=48, x1=548, yb=196, yt=24, max=3.2e6, slot=(x1-x0)/N, bw=11;
+  const y = v => yb - v/max*(yb-yt);
+  let s = '';
+  [0,1e6,2e6,3e6].forEach(v => { s += `<line class="grid" x1="${x0}" x2="${x1}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${x0-6}" y="${y(v)+4}" text-anchor="end">${v? v/1e6+'M':'0'}</text>`; });
+  vals.forEach((v,i) => {
+    const d = i+1, hot = (d===1||d===3||d===28);
+    const bx = x0 + i*slot + (slot-bw)/2;
+    s += `<rect class="bar${hot?' hot':''}" x="${bx.toFixed(1)}" y="${y(v).toFixed(1)}" width="${bw}" height="${(yb-y(v)).toFixed(1)}" rx="2"/>`;
+    if ([1,5,10,15,20,25,28].includes(d)) s += `<text class="axis" x="${(bx+bw/2).toFixed(1)}" y="${yb+16}" text-anchor="middle">${d}</text>`;
+  });
+  const bxOf = d => x0 + (d-1)*slot + (slot-bw)/2;
+  s += `<text class="ann" x="${bxOf(1)}" y="${y(vals[0])-8}">1st: due-day reminders</text>`;
+  s += `<text class="ann" x="${bxOf(3)+bw+4}" y="${y(vals[2])+12}">3rd: overdue nudges</text>`;
+  s += `<text class="ann" x="${bxOf(28)+bw}" y="${y(vals[27])-8}" text-anchor="end">28th: 3-day warnings</text>`;
+  s += `<text class="axis" x="${x1}" y="${yb+30}" text-anchor="end">day of month</text>`;
+  $('#dayChart').innerHTML = s;
+})();
+
+/* ---------- Decisions ---------- */
+const AREAS = ['All','Data & CRUD','APIs','Services','Scheduling','Validation & errors','Scope'];
+const DEC = [
+ {a:'Data & CRUD', q:'Primary database', c:'PostgreSQL (Aurora, Mumbai)', w:'The data is relational: user → obligation → monthly occurrence → reminder. Postgres gives CHECK constraints for validation, partial indexes for “due now” queries, and FOR UPDATE SKIP LOCKED for the scheduler. 6M obligations is a small database.', o:[['DynamoDB','Scales without limit, but every query needs a planned access pattern, and support and reporting queries become painful.'],['MongoDB','Flexible documents, but weaker integrity for payment history.']], go:'#crud'},
+ {a:'Data & CRUD', q:'How to model salaries and bills', c:'One Obligation table + one Occurrence row per month', w:'Salaries and bills share one scheduling engine. A new category is one enum value. Each month has its own status and payment record, so history and several unpaid months are easy.', o:[['Separate staff and bills tables','Clearer names, but the reminder logic gets written twice.'],['One table with a “last paid month” field','No history, and two unpaid months can’t be tracked.']], go:'#crud'},
+ {a:'Data & CRUD', q:'What delete does', c:'Soft delete + cancel future reminders', w:'Past payments stay for the record and as an audit trail, and future reminders stop immediately.', o:[['Soft delete plus pause','“Skip month” already covers a cook on leave. Pause adds a state for little gain.'],['Hard delete','Loses payment history and can’t be undone.']], go:'#crud'},
+ {a:'Data & CRUD', q:'How amounts work', c:'Default amount + per-month override', w:'Electricity changes every month and salaries get revised. Each month copies the default and can be edited; the paid amount is stored separately. A raise applies to future months only.', o:[['Fixed amount only','Editing it would rewrite past months.'],['No amounts','Pure reminders, but no totals or “outstanding this month”.']], go:'#crud'},
+ {a:'APIs', q:'Backend shape', c:'Next.js + separate API service + background processes', w:'The 9 AM spike on the 1st never competes with page rendering. The same API serves web, mobile and webhooks, and each part scales on its own signal.', o:[['Next.js route handlers only','Fewer services, but UI and reminders scale (and fail) together.'],['Microservices','Five services and databases for a one-team product.']], go:'#architecture'},
+ {a:'APIs', q:'API style', c:'REST + OpenAPI, versioned /v1', w:'Resource-shaped URLs (/obligations, /occurrences/{id}/payment), easy to cache and rate limit, and the OpenAPI spec generates client code for web and mobile.', o:[['GraphQL','Flexible queries we don’t need; harder caching and rate limiting.'],['tRPC','Great inside one TypeScript app, awkward for mobile and webhooks.']], go:'#apis'},
+ {a:'APIs', q:'Login', c:'Phone OTP + JWT', w:'For household payments the phone number is the natural identity, and it is also the WhatsApp and SMS address. Access tokens last 15 minutes; refresh tokens 30 days and are replaced on each use.', o:[['Email or Google login','Cheaper than OTP SMS, but we’d still have to collect and verify a phone.'],['Both','More account-linking logic for little gain.']], go:'#apis'},
+ {a:'APIs', q:'API safety features', c:'Idempotency keys, cursor pagination, rate limits', w:'Mobile networks retry, so creates carry an Idempotency-Key and payments are idempotent by state. Cursors keep long histories stable. Rate limits stop OTP abuse.', o:[['ETag / If-Match on every edit','Edits are rare and single-user, and payments already take a row lock.']], go:'#apis'},
+ {a:'Scheduling', q:'How reminders are scheduled', c:'Reminder rows in Postgres + a poller', w:'Each reminder is a row with an exact send time. Editing or cancelling is a row update in the same transaction as the payment. Pollers share work with SKIP LOCKED, so there is no extra scheduling system.', o:[['One delayed job per reminder','~15M scheduled jobs a month, and cancelling one means hunting it down.'],['One daily cron','One huge batch that ignores each user’s time and timezone.']], go:'#scheduling'},
+ {a:'Scheduling', q:'Creating future months', c:'Rolling window, each month ~35 days ahead', w:'The table stays small, edits only touch future rows, and UNIQUE(obligation, month) makes the job safe to re-run. 35 days is more than the earliest reminder offset.', o:[['Create next month when this one is paid','If the user never marks paid, reminders stop forever.'],['Compute dates on the fly','No per-month status or payment history.']], go:'#scheduling'},
+ {a:'Scheduling', q:'Default reminder timing', c:'3 days before, on the day, 2 days after if unpaid', w:'Time to arrange cash, a nudge on the day, and one follow-up if it was missed. Users can change the offsets.', o:[['1 day before + on the day','No follow-up when a payment is missed.'],['Daily until paid','Spammy, and expensive at WhatsApp prices.']], go:'#scheduling'},
+ {a:'Scheduling', q:'Queue between scheduler and senders', c:'AWS SQS + dead-letter queue', w:'Managed, built-in retries through visibility timeouts, and it absorbs the 1st-of-month spike while workers scale up. A few dollars a month.', o:[['Kafka','~330 messages/s at peak doesn’t justify running it.'],['Redis + BullMQ','Redis would become the only record of millions of jobs.']], go:'#architecture'},
+ {a:'Services', q:'Cloud', c:'AWS, Mumbai region', w:'Every piece we need is managed (Aurora, SQS, Fargate, EventBridge), and data stays in India for the DPDP Act.', o:[['GCP','Would work; smaller ecosystem for Indian messaging.'],['Vercel + managed SaaS','Fastest start, but costly and less control at 1M users.']], go:'#architecture'},
+ {a:'Services', q:'Notification channels', c:'Push first, then WhatsApp, then SMS', w:'Push is free. WhatsApp has the highest open rate in Indian households. SMS is the last resort because it costs money and needs DLT templates.', o:[['Email','Cheap, but low open rate for “pay today” messages.']], go:'#failures'},
+ {a:'Scheduling', q:'Handling the 9 AM spike on the 1st', c:'Per-user jitter + one message per user + SQS buffer', w:'A fixed 0–30 minute offset per user spreads the morning, and because it is per user (not per reminder) all of a user’s dues land together and go out as one message.', o:[['Send early batches the night before','Reminders arrive at odd hours.'],['Send exactly at 9:00 with a big fleet','Expensive, and WhatsApp and SMS throttle anyway.']], go:'#peak'},
+ {a:'Services', q:'Does the app move money?', c:'No: “Mark paid” + a UPI deep link', w:'The reminder carries a upi://pay link to the payee, so users pay from any UPI app and tap Mark paid. No KYC, no RBI licensing, no reconciliation.', o:[['Pay staff in the app (payouts)','Great experience, but adds compliance and reconciliation.'],['Mark paid only','The UPI link costs nothing to add.']], go:'#apis'},
+ {a:'Validation & errors', q:'Due day 29–31 in short months', c:'Clamp to the last day of the month', w:'Due day 31 becomes 28 Feb or 30 Apr, which matches how rent and salary are paid. 31 doubles as “last day of the month”.', o:[['Only allow 1–28','Blocks real “pay on the 30th” cases.'],['Roll over to next month','Can produce two dues in one month.']], go:'#scheduling'},
+ {a:'Validation & errors', q:'Error format', c:'RFC 7807 problem+json', w:'A standard shape with a stable machine code, field-level errors and a request_id that support can look up.', o:[['Custom envelope','Familiar, but every client has to learn our shape.']], go:'#validation'},
+ {a:'Validation & errors', q:'When a send fails', c:'Retry, then next channel, then DLQ + alert', w:'Temporary errors are retried; permanent ones remove the channel. The reminder falls through push → WhatsApp → SMS, and only total failure pages someone.', o:[['Retry the same channel only','A dead push token means a missed reminder.'],['Send once and log','Users silently miss reminders.']], go:'#failures'},
+ {a:'Scope', q:'Simplicity review', c:'Removed 10 extras', w:'Partitioning, a connection pooler, a Redis idempotency store, a dashboard cache, circuit breakers, tracing, pause/resume, column encryption, multi-region and microservices. Each has a stated point at which to add it.', o:[], go:'#left-out'}
+];
+let decArea = 'All', decSel = 8;
+function renderDec(){
+  $('#decFilters').innerHTML = AREAS.map(a => `<button type="button" class="chip" aria-pressed="${a===decArea}" data-a="${esc(a)}">${esc(a)}</button>`).join('');
+  const items = DEC.map((d,i)=>({d,i})).filter(x => decArea==='All' || x.d.a===decArea);
+  if (!items.some(x => x.i===decSel)) decSel = items[0].i;
+  $('#decList').innerHTML = items.map(({d,i}) => `<button type="button" class="li" aria-pressed="${i===decSel}" data-i="${i}"><small>${String(i+1).padStart(2,'0')} · ${esc(d.a)}</small><b>${esc(d.q)}</b><span>${esc(d.c)}</span></button>`).join('');
+  const d = DEC[decSel];
+  $('#decDetail').innerHTML = `<div class="stack">
+    <span class="eyebrow">Decision ${decSel+1} · ${esc(d.a)}</span>
+    <h3>${esc(d.q)}</h3>
+    <div class="chosen"><span class="tick">✓</span><div><b>${esc(d.c)}</b><p style="margin-top:4px">${esc(d.w)}</p></div></div>
+    ${d.o.length ? `<div><div class="note" style="margin-bottom:4px">Also considered</div>${d.o.map(o => `<div class="opt"><span class="x">✕</span><b>${esc(o[0])}</b><p>${esc(o[1])}</p></div>`).join('')}</div>` : ''}
+    <a href="${d.go}">See it in the design →</a></div>`;
+}
+$('#decFilters').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b){ decArea = b.dataset.a; renderDec(); }});
+$('#decList').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b){ decSel = +b.dataset.i; renderDec(); }});
+renderDec();
+
+/* ---------- Architecture ---------- */
+const NODES = {
+ web:{t:'Browser', r:'Opens the Next.js web app.', y:'The web is where most users first sign up.', f:'Nothing on the server side changes.'},
+ mobile:{t:'Mobile app (React Native)', r:'Calls the API directly. Holds the push token and shows a Mark paid button on notifications.', y:'Reliable push with action buttons needs a native app.', f:'—'},
+ edge:{t:'CloudFront + WAF + load balancer', r:'Caches static files, ends TLS, blocks abusive IPs, routes / to Next.js and /v1 to the API.', y:'Standard AWS front door; the WAF is the first rate limiter.', f:'Multi-AZ managed service.'},
+ next:{t:'Next.js server', r:'Renders pages and keeps the session in an httpOnly cookie, then calls the API.', y:'Your chosen frontend; server rendering gives a fast first load.', f:'The site is down, but reminders keep going out because they never touch it.', s:'2–4 Fargate tasks'},
+ api:{t:'API service', r:'19 REST endpoints and one webhook. Validates input, checks ownership, runs business rules in Postgres transactions.', y:'Stateless, so it scales sideways and deploys without downtime.', f:'Rolling deploy rolls back by itself on failed health checks.', s:'3–8 Fargate tasks on CPU'},
+ redis:{t:'Redis (small)', r:'Stores hashed OTP codes with a 5-minute expiry and rate-limit counters.', y:'Both need fast counters that expire. Nothing important lives only here.', f:'Login and rate limiting pause. Reminders are unaffected.'},
+ pg:{t:'Aurora PostgreSQL', r:'Source of truth: users, obligations, monthly occurrences, reminders, notification log. Under 50 GB in year one.', y:'Relational data, constraints, row locks and SKIP LOCKED do most of the work.', f:'About 30 seconds of failover. API answers 503, workers retry on their next tick.', s:'Writer + standby that serves reads'},
+ eb:{t:'EventBridge Scheduler', r:'Starts the daily materializer and the nightly cleanup of old reminder rows.', y:'Managed cron, so there is no cron server to keep alive.', f:'Runs are retried; the 35-day lead time leaves days of slack.'},
+ mat:{t:'Materializer (daily)', r:'For each obligation whose next_materialize_on has arrived, writes next month’s row and its reminders in one transaction.', y:'Turns rules into concrete rows ahead of time. UNIQUE(obligation, month) makes it safe to re-run.', f:'The next run catches up. Nothing is due for at least 20 days after a month is created.'},
+ sch:{t:'Scheduler poller', r:'Every 30 s, claims up to 5,000 due reminders, groups them per user, sends to SQS, then commits.', y:'One indexed query. Two copies share work through SKIP LOCKED with no leader election.', f:'The other copy carries on. If both stop, reminders wait as PENDING and go out on recovery.', s:'2 copies'},
+ sqs:{t:'SQS queue', r:'Holds one message per user per send slot. Retries by making a message visible again after a delay.', y:'Absorbs the 1st-of-month spike while workers scale up.', f:'The scheduler’s transaction rolls back and the reminders stay PENDING.'},
+ dlq:{t:'Dead-letter queue', r:'Messages where every channel failed, or that kept crashing a worker.', y:'Nothing is lost silently: an alarm fires when it isn’t empty, and messages are replayed after a fix.', f:'—'},
+ nw:{t:'Notification workers', r:'Re-check the month is still unpaid, build one digest with UPI links, pick a channel, send, mark SENT.', y:'Checking at send time means nobody is reminded about something they just paid.', f:'SQS delivers the message again to another worker.', s:'2–15 tasks on queue length'},
+ fcm:{t:'FCM push', r:'Push to Android and iOS through one API.', y:'Free, instant, and the first choice for app users.', f:'Retries, then WhatsApp.'},
+ wa:{t:'WhatsApp Cloud API', r:'Approved utility templates with a “Mark paid” quick reply that comes back as a webhook.', y:'Highest open rate for Indian households. About ₹0.12–0.20 per message.', f:'Retries, then SMS.'},
+ sms:{t:'MSG91', r:'SMS fallback and OTP login codes, with DLT-registered templates.', y:'Indian telecom rules require DLT; MSG91 handles it.', f:'Retries; if this fails too, the message goes to the DLQ.'}
+};
+const FLOWS = {
+ all:{label:'Everything', nodes:null, steps:['Top half: requests from people using the app.','Bottom half: the reminder pipeline, which runs on its own clock.','The two halves meet only at Postgres.','Not drawn: the API also sends OTP login codes through MSG91.'], cap:'The app path and the reminder pipeline share only the database.'},
+ rem:{label:'A reminder goes out', nodes:['eb','mat','pg','sch','sqs','nw','fcm','wa','sms','dlq'], steps:['Once a day, EventBridge starts the materializer, which writes next month’s row and its reminder rows about 35 days ahead.','Every 30 seconds the scheduler claims reminders whose time has come and puts one message per user on SQS.','A worker takes the message and re-checks in Postgres that the month is still unpaid.','It sends one digest: push first, then WhatsApp, then SMS. Messages that keep failing land in the dead-letter queue.'], cap:'Reminder path: rows are written ahead of time, claimed when due, and checked again just before sending.'},
+ req:{label:'A user marks rent paid', nodes:['mobile','edge','api','redis','pg'], steps:['The app sends POST /v1/occurrences/{id}/payment through the CDN and load balancer.','The API checks the user’s rate limit in Redis.','In one transaction it locks the month, marks it PAID and cancels its remaining reminders.','It answers 200. The pipeline never sends those reminders.'], cap:'App path: a payment is one Postgres transaction that also cancels the pending reminders.'},
+ reply:{label:'“Mark paid” from WhatsApp', nodes:['wa','api','pg'], steps:['The user taps “✅ Mark paid” under the WhatsApp reminder.','Meta calls our webhook. The API verifies the signature and checks the sender’s phone owns that month.','The same mark-paid transaction runs as in the app.'], cap:'WhatsApp replies re-enter through the API and reuse the normal payment logic.'}
+};
+let flow = 'rem', nodeSel = 'sch';
+function renderArch(){
+  $('#flowBar').innerHTML = Object.entries(FLOWS).map(([k,f]) => `<button type="button" class="chip" aria-pressed="${k===flow}" data-f="${k}">${esc(f.label)}</button>`).join('');
+  const F = FLOWS[flow];
+  document.querySelectorAll('#archSvg .node').forEach(n => {
+    const id = n.dataset.id;
+    n.classList.toggle('dim', !!F.nodes && !F.nodes.includes(id));
+    n.classList.toggle('sel', id === nodeSel);
+    n.setAttribute('aria-pressed', id === nodeSel);
+  });
+  document.querySelectorAll('#archSvg .edge').forEach(g => {
+    const fl = (g.dataset.flows || '').split(' ').filter(Boolean);
+    const on = flow === 'all' ? true : fl.includes(flow);
+    const hot = flow !== 'all' && on;
+    g.classList.toggle('dim', !on);
+    g.classList.toggle('hot', hot);
+    g.querySelectorAll('path').forEach(p => p.setAttribute('marker-end', hot ? 'url(#ah-hi)' : 'url(#ah)'));
+  });
+  $('#flowCaption').textContent = F.cap;
+  $('#flowSteps').innerHTML = `<h3>${esc(F.label)}</h3><ol class="steps">${F.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
+  const N = NODES[nodeSel];
+  $('#nodeDetail').innerHTML = `<span class="eyebrow">Selected</span><h3>${esc(N.t)}</h3>
+    <dl class="kv"><dt>What it does</dt><dd>${esc(N.r)}</dd><dt>Why it’s here</dt><dd>${esc(N.y)}</dd>${N.s?`<dt>Size</dt><dd>${esc(N.s)}</dd>`:''}<dt>If it fails</dt><dd>${esc(N.f)}</dd></dl>`;
+}
+$('#flowBar').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b){ flow = b.dataset.f; renderArch(); }});
+document.querySelectorAll('#archSvg .node').forEach(n => {
+  const pick = () => { nodeSel = n.dataset.id; renderArch(); };
+  n.addEventListener('click', pick);
+  n.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); pick(); }});
+});
+renderArch();
+
+/* ---------- CRUD sandbox ---------- */
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const T = (y,m,d,h,mi) => Date.UTC(y,m,d,h||0,mi||0);          // wall-clock IST stored as UTC fields
+const fT = t => { const d = new Date(t); return `${String(d.getUTCDate()).padStart(2,'0')} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}`; };
+const fShort = t => { const d = new Date(t); return `${String(d.getUTCDate()).padStart(2,'0')} ${MON[d.getUTCMonth()]} ${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}`; };
+const DAY = 864e5, OFFS = [[-3,'PRE_DUE'],[0,'DUE'],[2,'OVERDUE']];
+let S, flashIds = new Set();
+function sbLog(text, sql){ S.log.unshift({t:S.now, text, sql}); }
+function makeOcc(y,m){
+  const due = T(y,m,5), id = `${MON[m]} ${y}`;
+  const occ = {id, due, amount:S.ob.amount, edited:false, status:'PENDING'};
+  S.occ.push(occ);
+  OFFS.forEach(([o,type]) => { const at = due + o*DAY + (9*60+7)*6e4; S.rem.push({occ:id, type, at, status: at <= S.now && type!=='DUE' ? 'SKIPPED' : 'PENDING'}); });
+  flashIds.add(id);
+  return occ;
+}
+function materialize(){
+  while (!S.ob.deleted && S.ob.nextMat <= S.now){
+    const [y,m] = S.ob.nextPeriod;
+    makeOcc(y,m);
+    sbLog(`Materializer created ${MON[m]} ${y} and its 3 reminders (35 days before the due date).`, `INSERT INTO occurrences … ON CONFLICT (obligation_id, period) DO NOTHING`);
+    const ny = m===11 ? y+1 : y, nm = (m+1)%12;
+    S.ob.nextPeriod = [ny,nm];
+    S.ob.nextMat = T(ny,nm,5) - 35*DAY + 30*6e4;
+  }
+}
+function sbReset(){
+  S = {now:T(2026,11,1,10,0), ob:{amount:1500000, deleted:false, nextPeriod:[2027,0], nextMat:T(2027,0,5)-35*DAY+30*6e4}, occ:[], rem:[], log:[]};
+  flashIds = new Set();
+  makeOcc(2026,11);
+  sbLog('Created “Ramesh (Driver)”, ₹15,000 on the 5th. The obligation, December and its 3 reminders were written in one transaction.', 'POST /v1/obligations → 201');
+  materialize();
+  renderSb();
+}
+const firstPending = () => S.occ.find(o => o.status==='PENDING');
+function cancelRem(occId){ let n=0; S.rem.forEach(r => { if (r.occ===occId && r.status==='PENDING'){ r.status='CANCELLED'; n++; }}); return n; }
+function renderSb(){
+  $('#sbClock').textContent = fT(S.now);
+  $('#sbOblig').innerHTML = `<b>Ramesh (Driver)</b><span class="num">${inr(S.ob.amount)}</span><span>due on the 5th</span><span>reminders −3, 0, +2 days at 09:07</span><span class="pill ${S.ob.deleted?'bad':'acc'}">${S.ob.deleted?'DELETED':'ACTIVE'}</span>`;
+  const today = S.now;
+  $('#sbOcc').innerHTML = `<thead><tr><th>Month</th><th>Due</th><th>Amount</th><th>Status</th><th>Shown as</th></tr></thead><tbody>${S.occ.map(o => {
+    let shown = '—';
+    if (o.status==='PENDING') shown = today > o.due + DAY ? 'Overdue' : today >= o.due - 3*DAY ? 'Due soon' : 'Upcoming';
+    return `<tr class="${flashIds.has(o.id)?'flash':''}"><td>${o.id}</td><td>${fShort(o.due).slice(0,6)}</td><td class="num">${inr(o.amount)}${o.edited?' *':''}</td><td><span class="pill ${o.status.toLowerCase()}">${o.status}</span></td><td>${shown}</td></tr>`; }).join('')}</tbody>`;
+  $('#sbRem').innerHTML = `<thead><tr><th>Month</th><th>Type</th><th>Send at</th><th>Status</th></tr></thead><tbody>${S.rem.map(r => `<tr><td>${r.occ}</td><td><code>${r.type}</code></td><td>${fShort(r.at)}</td><td><span class="pill ${r.status.toLowerCase()}">${r.status}</span></td></tr>`).join('')}</tbody>`;
+  $('#sbLog').innerHTML = S.log.map(l => `<li><span class="t">${fT(l.t)}</span>${esc(l.text)}${l.sql?`<code>${esc(l.sql)}</code>`:''}</li>`).join('');
+  const fp = firstPending();
+  $('#sbPay').disabled = !fp || S.ob.deleted;
+  $('#sbSkip').disabled = !fp || S.ob.deleted;
+  $('#sbUndo').disabled = S.ob.deleted || !S.occ.some(o => o.status==='PAID');
+  $('#sbDelete').disabled = S.ob.deleted;
+  $('#sbAmount').disabled = S.ob.deleted;
+  $('#sbAmount').textContent = S.ob.amount === 1500000 ? 'Change amount to ₹16,000' : 'Change amount to ₹15,000';
+  $('#sbPay').textContent = fp ? `Mark ${fp.id.split(' ')[0]} paid` : 'Mark paid';
+  $('#sbSkip').textContent = fp ? `Skip ${fp.id.split(' ')[0]}` : 'Skip month';
+  const next = S.rem.filter(r => r.status==='PENDING' && r.at > S.now).sort((a,b)=>a.at-b.at)[0];
+  $('#sbAdvance').disabled = !next;
+  flashIds = new Set();
+}
+$('#sbAdvance').addEventListener('click', () => {
+  const next = S.rem.filter(r => r.status==='PENDING' && r.at > S.now).sort((a,b)=>a.at-b.at)[0];
+  if (!next) return;
+  S.now = next.at;
+  materialize();
+  S.rem.filter(r => r.status==='PENDING' && r.at <= S.now).forEach(r => {
+    const o = S.occ.find(x => x.id===r.occ);
+    if (o.status !== 'PENDING' || S.ob.deleted){ r.status='SKIPPED'; sbLog(`Worker skipped the ${r.type} reminder for ${r.occ}: the month is ${o.status}.`, 'Re-check at send time'); return; }
+    r.status = 'SENT';
+    const msg = r.type==='PRE_DUE' ? `“Driver salary ${inr(o.amount)} due in 3 days.”` : r.type==='DUE' ? `“Driver salary ${inr(o.amount)} due today. [Pay via UPI] [Mark paid]”` : `“Driver salary ${inr(o.amount)} is 2 days overdue.”`;
+    sbLog(`Scheduler claimed the ${r.type} reminder; a worker checked ${r.occ} is still unpaid and sent ${msg}`, 'PENDING → ENQUEUED → SENT');
+  });
+  renderSb();
+});
+$('#sbPay').addEventListener('click', () => {
+  const o = firstPending(); if (!o) return;
+  o.status = 'PAID'; o.paidOn = S.now;
+  const n = cancelRem(o.id);
+  sbLog(`Marked ${o.id} paid (${inr(o.amount)} via UPI). ${n} pending reminder${n===1?'':'s'} cancelled in the same transaction.`, 'POST /v1/occurrences/{id}/payment → 200');
+  renderSb();
+});
+$('#sbUndo').addEventListener('click', () => {
+  const o = [...S.occ].reverse().find(x => x.status==='PAID'); if (!o) return;
+  o.status = 'PENDING';
+  let n = 0; S.rem.forEach(r => { if (r.occ===o.id && r.status==='CANCELLED' && r.at > S.now){ r.status='PENDING'; n++; }});
+  sbLog(`Undid the payment for ${o.id}. ${n} reminder${n===1?'':'s'} still in the future came back.`, 'DELETE /v1/occurrences/{id}/payment → 200');
+  renderSb();
+});
+$('#sbSkip').addEventListener('click', () => {
+  const o = firstPending(); if (!o) return;
+  o.status = 'SKIPPED';
+  const n = cancelRem(o.id);
+  sbLog(`Skipped ${o.id} (Ramesh is on leave). ${n} reminder${n===1?'':'s'} cancelled.`, 'POST /v1/occurrences/{id}/skip → 200');
+  renderSb();
+});
+$('#sbAmount').addEventListener('click', () => {
+  S.ob.amount = S.ob.amount === 1500000 ? 1600000 : 1500000;
+  let n = 0; S.occ.forEach(o => { if (o.status==='PENDING' && !o.edited){ o.amount = S.ob.amount; n++; flashIds.add(o.id); }});
+  sbLog(`Changed the salary to ${inr(S.ob.amount)}. ${n} unpaid month${n===1?'':'s'} updated; paid months keep their amount.`, 'PATCH /v1/obligations/{id} → 200');
+  renderSb();
+});
+$('#sbDelete').addEventListener('click', () => {
+  S.ob.deleted = true;
+  let m = 0, n = 0;
+  S.occ.forEach(o => { if (o.status==='PENDING'){ o.status='CANCELLED'; m++; n += cancelRem(o.id); }});
+  sbLog(`Soft-deleted the obligation. ${m} future month${m===1?'':'s'} and ${n} reminder${n===1?'':'s'} cancelled; paid history kept.`, 'DELETE /v1/obligations/{id} → 204');
+  renderSb();
+});
+$('#sbReset').addEventListener('click', sbReset);
+sbReset();
+
+/* ---------- APIs ---------- */
+const API = [
+ {g:'Auth & profile', m:'POST', p:'/v1/auth/otp/request', w:'Send a login code', s:['Check the phone format (+91 and 10 digits).','Rate limit: 3 per 15 min per phone, 20 per hour per IP.','Store a hash of the 6-digit code in Redis for 5 minutes.','Send the code through MSG91.','Always answer 202, so nobody can test which numbers are registered.'], rq:'{\n  "phone": "+919876543210"\n}', rs:'202 Accepted\n{\n  "request_id": "otp_8Kq2",\n  "retry_after_s": 30\n}', e:['422 INVALID_PHONE','429 RATE_LIMITED']},
+ {g:'Auth & profile', m:'POST', p:'/v1/auth/otp/verify', w:'Log in or sign up', s:['Compare the code with the stored hash.','After 5 wrong tries the code is void.','Create the user on first login.','Return a 15-minute access token and a 30-day refresh token.'], rq:'{\n  "request_id": "otp_8Kq2",\n  "otp": "482913"\n}', rs:'200 OK\n{\n  "access_token": "eyJ…",\n  "refresh_token": "rt_…",\n  "is_new_user": true\n}', e:['401 OTP_INVALID','429 OTP_ATTEMPTS_EXCEEDED']},
+ {g:'Auth & profile', m:'POST', p:'/v1/auth/refresh', w:'Get a new access token', s:['Check the refresh token.','Issue a new pair and retire the old refresh token.'], e:['401 UNAUTHENTICATED']},
+ {g:'Auth & profile', m:'POST', p:'/v1/auth/logout', w:'Log out', s:['Revoke the refresh token.','Remove this device’s push token.']},
+ {g:'Auth & profile', m:'GET', p:'/v1/me', w:'Read profile and preferences', s:['Name, timezone, reminder time, WhatsApp opt-in.']},
+ {g:'Auth & profile', m:'PATCH', p:'/v1/me', w:'Update profile and preferences', s:['Validate timezone and a reminder time between 06:00 and 22:00.','A new timezone or time recomputes that user’s pending reminders (about 20 rows).'], rq:'{\n  "reminder_time": "08:30",\n  "whatsapp_opt_in": true\n}', e:['422 VALIDATION_FAILED']},
+ {g:'Auth & profile', m:'DELETE', p:'/v1/me', w:'Delete account', s:['Cancel every pending reminder now.','Erase all data within 30 days (DPDP right to erasure).'], rs:'204 No Content'},
+ {g:'Auth & profile', m:'POST', p:'/v1/me/devices', w:'Register a push token', s:['Upsert by token, so a shared phone moves to the new user.']},
+ {g:'Obligations', m:'POST', p:'/v1/obligations', w:'Add a salary or bill', s:['Require an Idempotency-Key header; a retry returns the obligation already created.','Validate fields (try it in the Validation section).','At most 50 per user.','In one transaction: insert the obligation, its first month and that month’s reminders.'], rq:'Idempotency-Key: 6f1c2f0e-…\n{\n  "kind": "SALARY",\n  "category": "DRIVER",\n  "title": "Ramesh (Driver)",\n  "payee_upi_vpa": "ramesh@okhdfc",\n  "amount_paise": 1500000,\n  "due_day": 5,\n  "reminder_offsets": [-3, 0, 2]\n}', rs:'201 Created\nLocation: /v1/obligations/0193a6f2-…\n{\n  "id": "0193a6f2-…",\n  "next_due": {\n    "due_date": "2026-12-05",\n    "status": "PENDING"\n  }\n}', e:['400 IDEMPOTENCY_KEY_REQUIRED','422 VALIDATION_FAILED','422 OBLIGATION_LIMIT_REACHED']},
+ {g:'Obligations', m:'GET', p:'/v1/obligations', w:'List obligations', s:['Filter by kind or category.','20 per page (max 100), with a cursor.','Deleted ones are hidden.','Each item includes its next due month.'], rs:'200 OK\n{\n  "data": [ … ],\n  "next_cursor": "b2Zm…"\n}'},
+ {g:'Obligations', m:'GET', p:'/v1/obligations/{id}', w:'One obligation with 12 months of history', s:['Scoped to the caller; anyone else’s id returns 404.'], e:['404 NOT_FOUND']},
+ {g:'Obligations', m:'PATCH', p:'/v1/obligations/{id}', w:'Edit', s:['New amount: applies to future unpaid months not edited by hand.','New due day or offsets: future unpaid months get a new date and fresh reminders.','Paid months never change.','All in one transaction.'], rq:'{\n  "amount_paise": 1600000\n}', e:['404 NOT_FOUND','409 NOT_EDITABLE','422 VALIDATION_FAILED']},
+ {g:'Obligations', m:'DELETE', p:'/v1/obligations/{id}', w:'Soft delete', s:['Set deleted_at.','Future unpaid months and their reminders → CANCELLED.','Payment history stays.'], rs:'204 No Content'},
+ {g:'Months & payments', m:'GET', p:'/v1/dashboard', w:'Home screen', s:['One indexed query on (user_id, due_date).','Sorts months into overdue, due soon and upcoming by date.','Adds the month’s totals.'], rs:'200 OK\n{\n  "overdue": [ … ],\n  "due_soon": [ … ],\n  "upcoming": [ … ],\n  "month_summary": {\n    "total_paise": 6300000,\n    "paid_paise": 2500000,\n    "outstanding_paise": 3800000\n  }\n}'},
+ {g:'Months & payments', m:'GET', p:'/v1/occurrences', w:'Payment history', s:['Filter by date range or obligation.','Cursor on (due_date, id).']},
+ {g:'Months & payments', m:'PATCH', p:'/v1/occurrences/{id}', w:'Change this month’s amount', s:['Only while unpaid.','Marks the month as edited by hand, so later default changes skip it.'], rq:'{\n  "expected_amount_paise": 241000,\n  "note": "December electricity"\n}', e:['409 NOT_EDITABLE']},
+ {g:'Months & payments', m:'POST', p:'/v1/occurrences/{id}/payment', w:'Mark paid', s:['Lock the row (SELECT … FOR UPDATE).','PENDING → PAID with amount, date and method.','Cancel its remaining reminders.','The same request again returns the same result, so double taps are safe.'], rq:'{\n  "paid_amount_paise": 1500000,\n  "paid_on": "2026-12-04",\n  "method": "UPI"\n}', rs:'200 OK\n{\n  "status": "PAID",\n  "paid_on": "2026-12-04"\n}', e:['409 OCCURRENCE_NOT_PAYABLE','422 VALIDATION_FAILED']},
+ {g:'Months & payments', m:'DELETE', p:'/v1/occurrences/{id}/payment', w:'Undo payment', s:['PAID → PENDING.','Re-create reminders that are still in the future.']},
+ {g:'Months & payments', m:'POST', p:'/v1/occurrences/{id}/skip', w:'Skip this month', s:['PENDING → SKIPPED (cook on leave, no bill this month).','Cancel its reminders.']},
+ {g:'Webhook', m:'POST', p:'/v1/webhooks/whatsapp', w:'“Mark paid” tapped in WhatsApp', s:['Verify Meta’s X-Hub-Signature-256 header.','The button carries the month’s id.','Check that the sender’s phone owns it.','Run the same mark-paid logic.']}
+];
+let apiSel = 16;
+function renderApi(){
+  let last = '', html = '';
+  API.forEach((a,i) => {
+    if (a.g !== last){ html += `<div class="note" style="margin-top:${last?10:0}px;font-weight:600">${esc(a.g)}</div>`; last = a.g; }
+    html += `<button type="button" class="li" aria-pressed="${i===apiSel}" data-i="${i}"><b class="mono"><span class="m-${a.m}">${a.m}</span> ${esc(a.p)}</b><span>${esc(a.w)}</span></button>`;
+  });
+  $('#apiList').innerHTML = html;
+  const a = API[apiSel];
+  $('#apiDetail').innerHTML = `<div class="mono"><b class="m-${a.m}">${a.m}</b> ${esc(a.p)}</div><h3>${esc(a.w)}</h3>
+    <ol class="steps">${a.s.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+    ${a.rq?`<div class="stack" style="gap:6px"><span class="note">Request</span><pre class="code">${esc(a.rq)}</pre></div>`:''}
+    ${a.rs?`<div class="stack" style="gap:6px"><span class="note">Response</span><pre class="code">${esc(a.rs)}</pre></div>`:''}
+    ${a.e?`<div class="chips" style="margin:0">${a.e.map(e => `<span class="pill bad">${esc(e)}</span>`).join('')}</div>`:''}`;
+}
+$('#apiList').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b){ apiSel = +b.dataset.i; renderApi(); }});
+renderApi();
+
+/* ---------- Scheduling simulator ---------- */
+(function(){
+  const sel = $('#sMonth');
+  const opts = []; for (let i=0;i<13;i++){ const y = i===0?2026:2027, m = i===0?11:i-1; opts.push(`<option value="${y}-${m}"${y===2027&&m===1?' selected':''}>${MON[m]} ${y}</option>`); }
+  sel.innerHTML = opts.join('');
+})();
+function tzOffsetMin(ms, tz){
+  const p = {}; new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(new Date(ms)).forEach(x => p[x.type]=x.value);
+  return (Date.UTC(+p.year,+p.month-1,+p.day,+p.hour%24,+p.minute,+p.second) - Math.floor(ms/1000)*1000)/6e4;
+}
+function zonedToUtc(y,m,d,h,mi,tz){
+  const guess = Date.UTC(y,m,d,h,mi);
+  let o = tzOffsetMin(guess,tz), t = guess - o*6e4;
+  const o2 = tzOffsetMin(t,tz); if (o2 !== o) t = guess - o2*6e4;
+  return t;
+}
+function fnv(s){ let h = 0x811c9dc5; for (let i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = Math.imul(h,0x01000193)>>>0; } return h; }
+function parseOffsets(str){
+  const parts = str.split(',').map(s => s.trim().replace('−','-')).filter(s => s !== '');
+  const errs = [];
+  if (parts.length < 1 || parts.length > 5) errs.push('Use 1 to 5 offsets.');
+  const nums = parts.map(Number);
+  if (nums.some(n => !Number.isInteger(n))) errs.push('Offsets must be whole numbers of days.');
+  else if (nums.some(n => n < -15 || n > 15)) errs.push('Offsets must be between −15 and +15.');
+  if (new Set(nums).size !== nums.length) errs.push('Offsets must not repeat.');
+  return {nums, errs};
+}
+function renderSched(){
+  const out = $('#sOut');
+  const day = Number($('#sDay').value), [y,m] = $('#sMonth').value.split('-').map(Number), tz = $('#sTz').value, time = $('#sTime').value || '';
+  const {nums, errs} = parseOffsets($('#sOff').value);
+  if (!Number.isInteger(day) || day < 1 || day > 31) errs.push('Due day must be between 1 and 31.');
+  if (!/^\d{2}:\d{2}$/.test(time) || time < '06:00' || time > '22:00') errs.push('Reminder time must be between 06:00 and 22:00.');
+  if (errs.length){ out.innerHTML = errs.map(e => `<div class="err">422 · ${esc(e)}</div>`).join(''); return; }
+  const dim = new Date(Date.UTC(y, m+1, 0)).getUTCDate(), dd = Math.min(day, dim);
+  const [hh, mm] = time.split(':').map(Number);
+  const jit = (fnv($('#sUser').value) & 0x7fffffff) % 1800;
+  const localFmt = new Intl.DateTimeFormat('en-GB',{timeZone:tz,weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const rows = nums.slice().sort((a,b)=>a-b).map(o => {
+    const base = new Date(Date.UTC(y,m,dd+o));
+    const t = zonedToUtc(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate(), hh, mm, tz) + jit*1000;
+    const type = o < 0 ? 'PRE_DUE' : o === 0 ? 'DUE' : 'OVERDUE';
+    return `<tr><td><code>${type}</code></td><td>${o>0?'+':''}${o}d</td><td>${esc(localFmt.format(new Date(t)))}</td><td class="mono">${new Date(t).toISOString().slice(0,16).replace('T',' ')}</td></tr>`;
+  }).join('');
+  const clampNote = day > dim ? `<span class="pill pending">clamped</span> ${MON[m]} ${y} has ${dim} days, so due day ${day} becomes <b>${dd} ${MON[m]}</b>.` : `Due on <b>${dd} ${MON[m]} ${y}</b>.`;
+  out.innerHTML = `<p>${clampNote}</p>
+    <p class="note">This user’s fixed jitter: <b class="mono">+${Math.floor(jit/60)} min ${jit%60} s</b>, from a hash of their ID. Every one of their reminders gets the same offset, so dues on the same day go out together as one message.</p>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Type</th><th>Offset</th><th>User’s local time</th><th>send_at (UTC)</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note">OVERDUE is only sent if the month is still unpaid when its time comes. Times are computed with the user’s timezone rules, so daylight saving is handled.</p>`;
+}
+['sDay','sMonth','sTz','sTime','sOff','sUser'].forEach(id => $('#'+id).addEventListener('input', renderSched));
+renderSched();
+
+/* ---------- Peak calculator ---------- */
+const USERS = [1e5, 2.5e5, 5e5, 1e6, 2.5e6, 5e6, 1e7];
+function renderPeak(){
+  const users = USERS[+$('#pUsers').value], obl = +$('#pObl').value, pf = +$('#pFirst').value/100, pu = +$('#pUsersFirst').value/100, jit = +$('#pJitter').value, dig = $('#pDigest').checked;
+  $('#pUsersO').textContent = fmt(users); $('#pOblO').textContent = obl; $('#pFirstO').textContent = Math.round(pf*100)+'%'; $('#pUsersFirstO').textContent = Math.round(pu*100)+'%'; $('#pJitterO').textContent = jit ? jit+' min' : 'none';
+  const raw = users*obl*pf, msgs = dig ? Math.min(raw, users*pu) : raw;
+  const rawRate = raw/60, msgRate = msgs/60, rate = jit ? msgs/(jit*60) : msgs/60;
+  const W = v => Math.max(1.5, Math.log10(Math.max(v,1))/Math.log10(Math.max(rawRate,10))*100);
+  $('#funnel').innerHTML = `
+    <div class="stage raw"><span class="lbl">Due-day reminders at 9:00, all in one minute</span><span class="val">${short(raw)} → ${fmt(rawRate)}/s</span><div class="track"><div class="fill" style="width:${W(rawRate)}%"></div></div></div>
+    <div class="stage mid"><span class="lbl">${dig?'One message per user':'Digest off: one message per reminder'}</span><span class="val">${short(msgs)} → ${fmt(msgRate)}/s</span><div class="track"><div class="fill" style="width:${W(msgRate)}%"></div></div></div>
+    <div class="stage"><span class="lbl">${jit?`Spread over ${jit} minutes`:'No jitter'}</span><span class="val">${fmt(rate)}/s</span><div class="track"><div class="fill" style="width:${W(rate)}%"></div></div></div>
+    <span class="note">Bar lengths use a log scale.</span>`;
+  $('#peakRate').textContent = fmt(rate) + ' /s';
+  const workers = Math.max(2, Math.ceil(rate/40));
+  $('#peakNote').textContent = rate > 1000
+    ? `Above WhatsApp’s highest per-number tier (about 1,000/s). Providers would throttle, so SQS would hold the backlog. About ${fmt(workers)} workers at ~40 sends/s each.`
+    : `About ${fmt(workers)} workers at ~40 sends/s each. SQS holds anything the workers can’t take yet.`;
+}
+['pUsers','pObl','pFirst','pUsersFirst','pJitter','pDigest'].forEach(id => $('#'+id).addEventListener('input', renderPeak));
+renderPeak();
+
+/* ---------- Validation playground ---------- */
+const SAL = ['COOK','CLEANER','DRIVER','DOG_WALKER'], BILL = ['RENT','ELECTRICITY'];
+function validate(){
+  if (!$('#vIdem').checked) return {code:400, body:{type:'https://api.example/errors/idempotency-key-required', title:'Idempotency-Key header is required', status:400, code:'IDEMPOTENCY_KEY_REQUIRED', request_id:'req_01HF8Z3K2Q'}};
+  const errs = [], kind = $('#vKind').value, cat = $('#vCat').value, title = $('#vTitle').value.trim(), amt = $('#vAmt').value.trim(), varAmt = $('#vVar').checked, dayS = $('#vDay').value.trim(), vpa = $('#vVpa').value.trim();
+  if ((SAL.includes(cat) && kind !== 'SALARY') || (BILL.includes(cat) && kind !== 'BILL')) errs.push({field:'category', message:`${cat} must use kind ${SAL.includes(cat)?'SALARY':'BILL'}.`});
+  if (!title) errs.push({field:'title', message:'Required. Must not be blank.'});
+  else if (title.length > 80) errs.push({field:'title', message:'At most 80 characters.'});
+  let paise = null;
+  if (amt === ''){ if (!varAmt) errs.push({field:'amount_paise', message:'Required unless the amount is variable.'}); }
+  else if (!/^\d+(\.\d{1,2})?$/.test(amt)) errs.push({field:'amount_paise', message:'Must be a whole number of paise (at most 2 decimals in rupees).'});
+  else { paise = Math.round(parseFloat(amt)*100); if (paise < 100 || paise > 100000000){ errs.push({field:'amount_paise', message:'Must be between ₹1 and ₹10,00,000.'}); paise = null; } }
+  const day = Number(dayS);
+  if (!/^\d+$/.test(dayS) || day < 1 || day > 31) errs.push({field:'due_day', message:'Must be a whole number from 1 to 31.'});
+  const off = parseOffsets($('#vOff').value);
+  off.errs.forEach(m => errs.push({field:'reminder_offsets', message:m}));
+  if (vpa && !/^[A-Za-z0-9._-]{2,256}@[A-Za-z]{2,64}$/.test(vpa)) errs.push({field:'payee_upi_vpa', message:'Must look like name@bank.'});
+  if (errs.length) return {code:422, body:{type:'https://api.example/errors/validation-failed', title:'Validation failed', status:422, code:'VALIDATION_FAILED', request_id:'req_01HF8Z3K2Q', errors:errs}};
+  const today = {y:2026, m:11, d:3};
+  let y = today.y, m = today.m; const clamp = (yy,mm) => Math.min(day, new Date(Date.UTC(yy,mm+1,0)).getUTCDate());
+  if (clamp(y,m) < today.d){ m = (m+1)%12; if (m===0) y++; }
+  const due = `${y}-${String(m+1).padStart(2,'0')}-${String(clamp(y,m)).padStart(2,'0')}`;
+  return {code:201, body:{id:'0193a6f2-7c1e-7b2a-9f00-3d2c1b0a9e81', kind, category:cat, title, payee_upi_vpa:vpa||null, amount_paise:paise, due_day:day, reminder_offsets:off.nums.slice().sort((a,b)=>a-b), next_due:{due_date:due, status:'PENDING'}}};
+}
+function renderVal(){
+  const r = validate();
+  const names = {201:'201 Created', 400:'400 Bad Request', 422:'422 Unprocessable Entity'};
+  const st = $('#vStatus'); st.textContent = 'HTTP/1.1 ' + names[r.code] + (r.code===201?'':'  ·  Content-Type: application/problem+json');
+  st.className = 'status ' + (r.code===201?'s2':'s4');
+  $('#vOut').textContent = JSON.stringify(r.body, null, 2);
+}
+function setForm(v){ $('#vKind').value=v.kind; $('#vCat').value=v.cat; $('#vTitle').value=v.title; $('#vAmt').value=v.amt; $('#vDay').value=v.day; $('#vOff').value=v.off; $('#vVpa').value=v.vpa; $('#vVar').checked=v.vari; $('#vIdem').checked=v.idem; renderVal(); }
+$('#vForm').addEventListener('submit', e => { e.preventDefault(); renderVal(); });
+$('#vBroken').addEventListener('click', () => setForm({kind:'SALARY',cat:'RENT',title:'   ',amt:'15000.505',day:'32',off:'-3, -3, 20',vpa:'ramesh',vari:false,idem:true}));
+$('#vValid').addEventListener('click', () => setForm({kind:'SALARY',cat:'DRIVER',title:'Ramesh (Driver)',amt:'15000',day:'5',off:'-3, 0, 2',vpa:'ramesh@okhdfc',vari:false,idem:true}));
+renderVal();
+
+/* ---------- Send chain ---------- */
+function renderChain(){
+  const ch = [['Push', $('#cPush').value], ['WhatsApp', $('#cWa').value], ['SMS', $('#cSms').value]];
+  let t = 0, steps = [], done = false;
+  const when = s => s < 60 ? `+${s} s` : `+${Math.floor(s/60)}m ${String(s%60).padStart(2,'0')}s`;
+  for (const [name, st] of ch){
+    if (st === 'na'){ steps.push([when(t), `<b>${name}</b> skipped: ${name==='Push'?'the user has no app installed':'the user has not opted in'}.`, '']); continue; }
+    if (st === 'ok'){ steps.push([when(t), `<b>${name}</b> accepted the message.`, 'ok']); steps.push([when(t), 'Reminders marked SENT, message deleted from SQS.', 'ok']); done = true; break; }
+    if (st === 'perm'){ steps.push([when(t), `<b>${name}</b>: permanent error. This channel is removed for the user and the next channel is tried at once.`, 'bad']); continue; }
+    const delays = [30, 120];
+    steps.push([when(t), `<b>${name}</b>: temporary error (try 1 of 3). Retry in 30 s.`, 'pending']);
+    t += delays[0]; steps.push([when(t), `<b>${name}</b>: fails again (try 2 of 3). Retry in 2 min.`, 'pending']);
+    t += delays[1]; steps.push([when(t), `<b>${name}</b>: fails again (try 3 of 3). Moving to the next channel.`, 'bad']);
+  }
+  if (!done) steps.push([when(t), 'Every channel failed. Reminders marked FAILED, message moved to the dead-letter queue, alarm fires.', 'bad']);
+  $('#cOut').innerHTML = steps.map(s => `<li><span class="when">${s[0]}</span><span>${s[2]?`<span class="pill ${s[2]}" style="margin-right:6px">${s[2]==='ok'?'OK':s[2]==='bad'?'FAIL':'RETRY'}</span>`:''}${s[1]}</span></li>`).join('');
+}
+['cPush','cWa','cSms'].forEach(id => $('#'+id).addEventListener('input', renderChain));
+renderChain();
+
+/* ---------- Failure scenarios ---------- */
+const FAIL = [
+ {k:'Database failover', i:['pending','~30 s of errors'], s:['Aurora promotes the standby, usually within 30 seconds.','The API answers 503 and apps retry; payment retries are safe because mark-paid is idempotent.','The scheduler and workers just try again on their next tick.','Reminders that came due meanwhile wait as PENDING, then go out.']},
+ {k:'Redis down', i:['pending','Login paused'], s:['New logins can’t get an OTP and rate limits can’t be checked.','Everyone already logged in keeps working.','Reminders don’t touch Redis, so they are unaffected.']},
+ {k:'SQS unavailable', i:['pending','Reminders delayed'], s:['The scheduler’s send to SQS fails, so its transaction rolls back.','The claimed reminders go back to PENDING.','When SQS returns, they go out oldest first.']},
+ {k:'WhatsApp outage', i:['ok','No reminders lost'], s:['Workers get errors from WhatsApp and retry after 30 s and 2 min.','Then they fall through to SMS.','Cost rises for that hour because SMS costs more than WhatsApp.']},
+ {k:'Scheduler down for an hour', i:['pending','Reminders late'], s:['Reminders keep accumulating as PENDING rows; nothing is lost.','On restart the poller works through them oldest first.','A 3-day warning whose due date already passed is dropped, so nobody gets stale messages.']},
+ {k:'Bad deploy', i:['ok','Auto rollback'], s:['New tasks fail their health checks.','ECS stops the rollout and returns to the previous version.','Errors are visible in Sentry, tagged with the release.']},
+ {k:'A message that crashes workers', i:['ok','Others unaffected'], s:['SQS redelivers it each time a worker dies.','After 10 receives it is moved to the dead-letter queue and the alarm fires.','Every other message keeps flowing.']}
+];
+let fSel = 0;
+function renderFail(){
+  $('#fChips').innerHTML = FAIL.map((f,i) => `<button type="button" class="chip" aria-pressed="${i===fSel}" data-i="${i}">${esc(f.k)}</button>`).join('');
+  const f = FAIL[fSel];
+  $('#fOut').innerHTML = `<div class="impact"><span class="pill ${f.i[0]}">${esc(f.i[1])}</span></div><ol class="steps">${f.s.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
+}
+$('#fChips').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b){ fSel = +b.dataset.i; renderFail(); }});
+renderFail();
+
+/* ---------- Cost ---------- */
+function renderCost(){
+  const p = +$('#kPush').value/100; $('#kPushO').textContent = Math.round(p*100) + '%';
+  const N = 6e6, rate = 88, wa = N*(1-p)*0.875, sms = N*(1-p)*0.125;
+  const parts = [['Servers (AWS)', 2000, 'var(--accent)'], ['WhatsApp', wa*0.16/rate, 'var(--due)'], ['SMS fallback', sms*0.20/rate, 'var(--bad)'], ['OTP login SMS', 700, 'var(--edge)']];
+  const total = parts.reduce((s,x) => s + x[1], 0);
+  $('#kBar').innerHTML = parts.map(x => `<div style="width:${x[1]/total*100}%;background:${x[2]}"></div>`).join('');
+  $('#kLegend').innerHTML = parts.map(x => `<div><span style="background:${x[2]}"></span>${x[0]} <b class="num">$${fmt(x[1])}</b></div>`).join('') + `<div class="note">Push: ${short(N*p)} messages, free</div>`;
+  $('#kTotal').textContent = '$' + fmt(total) + ' / month';
+  $('#kPer').textContent = `${(total/1e6*100).toFixed(2)} cents per user per month. WhatsApp ${short(wa)} messages at ~₹0.16, SMS ${short(sms)} at ~₹0.20.`;
+}
+$('#kPush').addEventListener('input', renderCost);
+renderCost();
+})();
+</script>
+</body>
+</html>
