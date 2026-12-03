@@ -131,7 +131,7 @@ flowchart LR
   SCH --> PG
   SCH --> Q
   Q --> NW
-  Q -. "after 5 failed attempts" .-> DLQ
+  Q -. "all channels failed / crash loop" .-> DLQ
   NW --> PG
   NW --> FCM
   NW --> WA
@@ -373,7 +373,7 @@ Reminder: `PENDING → ENQUEUED (picked by scheduler) → SENT`. Other endings: 
 - **Pagination:** `?limit=20&cursor=<opaque>` → `{ "data": [...], "next_cursor": "..." | null }`, with `limit ≤ 100`.
 - **Errors:** RFC 7807 (see §8.3). Every response carries `X-Request-Id`.
 
-### 5.2 Endpoints (16 in total)
+### 5.2 Endpoints (19, plus one webhook)
 
 **Auth & profile**
 | Method & Path | Purpose | Logic |
@@ -683,14 +683,14 @@ flowchart TD
   B -->|"OK"| S["Mark SENT"]
   B -->|"Permanent error<br/>(bad push token, number not on WhatsApp)"| P["Remove that channel for the user"] --> F
   B -->|"Temporary error<br/>(timeout, 5xx, rate limited)"| T{"Tried 3 times?"}
-  T -->|"No"| R["Retry later via SQS<br/>(30 s → 2 min → 10 min)"] --> A
+  T -->|"No"| R["Retry later via SQS<br/>(after 30 s, then 2 min)"] --> A
   T -->|"Yes"| F{"Another channel left?<br/>Push → WhatsApp → SMS"}
   F -->|"Yes"| A
   F -->|"No"| D["Mark FAILED → DLQ → alert"]
 ```
 
 - **Retries** use SQS's own redelivery: the worker just delays the message's visibility.
-- **DLQ:** after 5 receives, a message moves to the DLQ. An alarm fires when the DLQ is not empty. After a fix, the messages are moved back into the main queue, and the send-time re-check makes that safe.
+- **DLQ:** when every channel has failed, the worker marks the reminders FAILED and moves the message to the DLQ itself. As a safety net, SQS also moves any message received 10 times (e.g. one that keeps crashing workers), which is more than the 9 tries a full channel chain can use. An alarm fires when the DLQ is not empty. After a fix, the messages are moved back into the main queue, and the send-time re-check makes that safe.
 
 ### 8.6 What happens when a component fails
 
@@ -701,7 +701,7 @@ flowchart TD
 | SQS unavailable | Scheduler can't hand off | Reminders stay PENDING and go out once SQS recovers |
 | WhatsApp / FCM outage | One channel down | Retries, then the next channel in the chain |
 | Bad deploy | Error spike | ECS rolls back automatically on failed health checks |
-| One bad message | Worker keeps failing on it | Moves to the DLQ after 5 tries. Other messages keep flowing. |
+| One bad message | Worker keeps failing on it | Moves to the DLQ after 10 receives. Other messages keep flowing. |
 
 ---
 
